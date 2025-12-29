@@ -1,0 +1,148 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+body {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #2b0036;
+  background: url("WhatsApp Image 2025-12-26 at 16.30.26.jpeg") no-repeat
+    center/cover;
+}
+
+.container {
+  width: 900px;
+  height: 520px;
+  position: relative;
+  display: flex;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 25px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+/******** LEFT PANEL ********/
+.panel {
+  width: 50%;
+  color: white;
+  padding: 50px;
+}
+
+.panel h1 {
+  font-size: 45px;
+  margin-bottom: 15px;
+}
+
+.panel p {
+  opacity: 0.8;
+  margin-bottom: 20px;
+}
+
+.panel button {
+  padding: 10px 25px;
+  border-radius: 20px;
+  border: none;
+  background: linear-gradient(90deg, #ff005d, #ff7b00);
+  color: white;
+  cursor: pointer;
+}
+
+/******** FORM ********/
+.form-area {
+  width: 50%;
+  position: absolute;
+  right: 0;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.box {
+  width: 80%;
+  padding: 35px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  color: white;
+  transition: 0.5s;
+  position: absolute;
+  text-align: center;
+}
+
+/****** Inputs ******/
+input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 20px;
+  border: none;
+  outline: none;
+  margin-top: 10px;
+  background: #ffffff2e;
+  color: white;
+}
+
+button.submit {
+  width: 100%;
+  margin-top: 15px;
+  padding: 12px;
+  border-radius: 20px;
+  border: none;
+  background: linear-gradient(90deg, #ff005d, #ff7b00);
+  color: white;
+  cursor: pointer;
+}
+
+/******** TOGGLE ANIMATION ********/
+#signupBox {
+  transform: translateX(400px);
+  opacity: 0;
+}
+
+.toggle-active #loginBox {
+  transform: translateX(-400px);
+  opacity: 0;
+}
+
+.toggle-active #signupBox {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+.toggle-btn {
+  color: #00ffd5;
+  cursor: pointer;
+  text-decoration: underline;
+}
+/* Shake animation */
+@keyframes shake {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+  75% {
+    transform: translateX(-5px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.shake {
+  animation: shake 0.3s;
+}
+.error {
+  color: #ff5050;
+  margin-bottom: 10px;
+  font-weight: bold;
+}

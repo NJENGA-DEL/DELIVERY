@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Delivery System - Auth</title>
+    <link rel="stylesheet" href="auth.css" />
+  </head>
+  <body>
+    <div class="container" id="card">
+      <!-- LEFT PANEL -->
+      <div class="panel">
+        <h1>WELCOME!! 👋</h1>
+        <p>We make ordering easier, faster and more reliable</p>
+      </div>
+
+      <!-- RIGHT PANEL -->
+      <div class="form-area">
+        <!-- LOGIN -->
+        <div class="box" id="loginBox">
+          <h2>Login</h2>
+
+          <!-- Error message -->
+          <?php session_start(); ?>
+          <?php if(isset($_SESSION['login_error'])): ?>
+          <div class="error" id="loginError">
+            <?= $_SESSION['login_error'] ?>
+          </div>
+          <?php unset($_SESSION['login_error']); ?>
+          <?php else: ?>
+          <div class="error" id="loginError" style="display: none"></div>
+          <?php endif; ?>
+
+          <form action="login.php" method="POST">
+            <input type="email" name="email" placeholder="Email" required />
+            <input
+              type="password"
+              name="password"
+              placeholder="Password"
+              required
+            />
+            <button type="submit" class="submit">Login</button>
+          </form>
+          <p>
+            Don't have an account?
+            <span class="toggle-btn" onclick="toggle()">Register</span>
+          </p>
+        </div>
+        <!-- REGISTER -->
+        <div class="box" id="signupBox">
+          <h2>Create Account</h2>
+          <form action="register.php" method="POST">
+            <div class="row">
+              <input
+                type="text"
+                name="f_name"
+                placeholder="First Name"
+                required
+              />
+              <input
+                type="text"
+                name="l_name"
+                placeholder="Last Name"
+                required
+              />
+            </div>
+            <input type="email" name="email" placeholder="Email" required />
+            <input
+              type="password"
+              name="password"
+              placeholder="Password"
+              required
+            />
+            <input
+              type="password"
+              name="confirm_password"
+              placeholder="Confirm Password"
+              required
+            />
+            <button type="submit" class="submit">Register</button>
+          </form>
+          <p>
+            Already have an account?
+            <span class="toggle-btn" onclick="toggle()">Login</span>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      function toggle() {
+        document.getElementById("card").classList.toggle("toggle-active");
+      }
+
+      // Shake form if error exists
+      window.onload = function () {
+        var error = document.getElementById("loginError");
+        if (error && error.textContent.trim() !== "") {
+          error.style.display = "block";
+          document.getElementById("loginBox").classList.add("shake");
+        }
+      };
+    </script>
+  </body>
+</html>
