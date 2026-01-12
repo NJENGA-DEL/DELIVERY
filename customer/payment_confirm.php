@@ -1,183 +1,138 @@
 <?php
 session_start();
-include __DIR__ . '/../config/db.php';
-include __DIR__ . '/../middleware/authmiddleware.php';
+include '../config/db.php';
 
-isCustomer(); // Only customers can access
+if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'customer') {
+    header("Location: ../authentication/login.php");
+    exit;
+}
+
 $customer_id = $_SESSION['user_id'];
 $message = "";
 
-// Handle payment confirmation
-if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['payment_id'])) {
-    $payment_id = intval($_POST['payment_id']);
+/* ==== FETCH PENDING ORDERS ==== */
+$stmt = $conn->prepare("
+    SELECT id, total, created_at
+    FROM orders
+    WHERE customer_id=? AND payment_status='pending'
+    ORDER BY created_at DESC
+");
+$stmt->execute([$customer_id]);
+$orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $stmt_payment = $conn->prepare("
-        SELECT p.id, p.amount, o.id AS order_id 
-        FROM payments p 
-        JOIN orders o ON p.order_id=o.id 
-        WHERE p.id=:payment_id AND o.customer_id=:customer_id AND p.status='pending'
+/* ==== HANDLE SANDBOX "PAYMENT" ==== */
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay_order'])) {
+
+    $order_id = $_POST['order_id'];
+    $amount = str_replace(',', '', $_POST['amount']);
+    $amount = floatval($amount);
+    $phone  = $_POST['phone']; // for display only
+
+    // Check order exists and is still pending
+    $stmt = $conn->prepare("
+        SELECT id FROM orders 
+        WHERE id=? AND customer_id=? AND payment_status='pending'
     ");
-    $stmt_payment->bindParam(':payment_id', $payment_id);
-    $stmt_payment->bindParam(':customer_id', $customer_id);
-    $stmt_payment->execute();
-    $payment = $stmt_payment->fetch(PDO::FETCH_ASSOC);
+    $stmt->execute([$order_id, $customer_id]);
+    $order = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if($payment) {
-        $amount = floatval($payment['amount']);
-        $order_id = $payment['order_id'];
-
+    if (!$order) {
+        $message = "<div class='error'>Invalid order or already paid.</div>";
+    } else {
+        // --- Sandbox: pretend payment succeeds ---
         try {
             $conn->beginTransaction();
 
-            // Update payment
-            $stmt_update_payment = $conn->prepare("UPDATE payments SET status='paid', paid_at=NOW() WHERE id=:payment_id");
-            $stmt_update_payment->bindParam(':payment_id', $payment_id);
-            $stmt_update_payment->execute();
+            // Update order payment status
+            $stmt = $conn->prepare("UPDATE orders SET payment_status='paid' WHERE id=?");
+            $stmt->execute([$order_id]);
 
-            // Update wallet
-            $stmt_wallet = $conn->prepare("SELECT wallet_balance FROM users WHERE id=:customer_id FOR UPDATE");
-            $stmt_wallet->bindParam(':customer_id', $customer_id);
-            $stmt_wallet->execute();
-            $wallet = $stmt_wallet->fetch(PDO::FETCH_ASSOC);
-            $new_balance = floatval($wallet['wallet_balance']) + $amount;
-
-            $stmt_wallet_update = $conn->prepare("UPDATE users SET wallet_balance=:new_balance WHERE id=:customer_id");
-            $stmt_wallet_update->bindParam(':new_balance', $new_balance);
-            $stmt_wallet_update->bindParam(':customer_id', $customer_id);
-            $stmt_wallet_update->execute();
-
-            // Record transaction
-            $description = "Payment received for order #$order_id";
-            $stmt_txn = $conn->prepare("
+            // Insert transaction record
+            $stmt = $conn->prepare("
                 INSERT INTO customer_transaction (customer_id, order_id, type, amount, description, created_at)
-                VALUES (:customer_id, :order_id, 'credit', :amount, :description, NOW())
+                VALUES (?, ?, 'debit', ?, ?, NOW())
             ");
-            $stmt_txn->bindParam(':customer_id', $customer_id);
-            $stmt_txn->bindParam(':order_id', $order_id);
-            $stmt_txn->bindParam(':amount', $amount);
-            $stmt_txn->bindParam(':description', $description);
-            $stmt_txn->execute();
+            $desc = "Paid via Sandbox M-Pesa for Order #$order_id (Phone: $phone)";
+            $stmt->execute([$customer_id, $order_id, $amount, $desc]);
 
             $conn->commit();
-            $message = "Payment confirmed! Wallet balance: Ksh " . number_format($new_balance,2);
+            $message = "<div class='success'>Payment successful! Order #$order_id is now marked as paid.</div>";
 
-        } catch(Exception $e) {
+            // Refresh orders list
+            $stmt = $conn->prepare("
+                SELECT id, total, created_at
+                FROM orders
+                WHERE customer_id=? AND payment_status='pending'
+                ORDER BY created_at DESC
+            ");
+            $stmt->execute([$customer_id]);
+            $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        } catch (Exception $e) {
             $conn->rollBack();
-            $message = "Error confirming payment: " . $e->getMessage();
+            $message = "<div class='error'>Payment failed: " . htmlspecialchars($e->getMessage()) . "</div>";
         }
-    } else {
-        $message = "Payment not found or already processed.";
     }
 }
-
-// Fetch pending payments
-$stmt = $conn->prepare("
-    SELECT p.id, o.id AS order_id, p.amount 
-    FROM payments p 
-    JOIN orders o ON p.order_id=o.id 
-    WHERE o.customer_id=:customer_id 
-      AND p.status='pending'
-");
-$stmt->bindParam(':customer_id', $customer_id);
-$stmt->execute();
-$payments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 ?>
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>Pending Payments</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f6fb;
-            margin: 0;
-            padding: 20px;
-        }
-
-        h2 {
-            color: #4b0082;
-        }
-
-        .message {
-            padding: 12px 20px;
-            margin-bottom: 20px;
-            border-radius: 8px;
-            background: #d4edda;
-            color: #155724;
-            font-weight: bold;
-        }
-
-        .payments-container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 20px;
-        }
-
-        .payment-card {
-            background: white;
-            border-radius: 15px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-            padding: 20px;
-            width: 250px;
-            transition: transform 0.3s, box-shadow 0.3s;
-            position: relative;
-        }
-
-        .payment-card:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
-        }
-
-        .payment-card p {
-            margin: 0 0 10px 0;
-            font-size: 16px;
-        }
-
-        .confirm-btn {
-            display: inline-block;
-            padding: 10px 15px;
-            background: #6a0dad;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            cursor: pointer;
-            font-size: 14px;
-            transition: background 0.3s;
-        }
-
-        .confirm-btn:hover {
-            background: #4b0082;
-        }
-
-        .no-payments {
-            font-size: 16px;
-            color: #555;
-        }
-    </style>
+<meta charset="UTF-8">
+<title>Pending Payments</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f6fb;margin:0;padding:0;}
+.container{max-width:800px;margin:40px auto;background:white;padding:25px;border-radius:10px;box-shadow:0 10px 25px rgba(0,0,0,0.08);}
+h2{color:#4b2aad;margin-bottom:15px;}
+table{width:100%;border-collapse:collapse;margin-top:20px;}
+th,td{padding:12px;border:1px solid #ddd;text-align:left;}
+th{background:#f0f0f0;}
+input,button{padding:6px 10px;border-radius:5px;}
+input{width:150px;}
+button{background:#6a0dad;color:white;border:none;cursor:pointer;}
+button:hover{background:#520c8a;}
+.success{background:#c8ffcb;padding:10px;border-radius:5px;margin-bottom:10px;}
+.error{background:#ffd3d3;padding:10px;border-radius:5px;margin-bottom:10px;}
+form{display:flex;gap:5px;}
+</style>
 </head>
 <body>
+<div class="container">
+    <h2>Pending Payments</h2>
+    <div id="message"><?php echo $message; ?></div>
 
-<h2>Pending Payments</h2>
-
-<?php if($message): ?>
-    <div class="message"><?php echo htmlspecialchars($message); ?></div>
-<?php endif; ?>
-
-<?php if(empty($payments)): ?>
-    <p class="no-payments">No pending payments.</p>
-<?php else: ?>
-    <div class="payments-container">
-    <?php foreach($payments as $p): ?>
-        <form method="POST" class="payment-card">
-            <input type="hidden" name="payment_id" value="<?php echo $p['id']; ?>">
-            <p><strong>Order #<?php echo $p['order_id']; ?></strong></p>
-            <p>Amount: Ksh <?php echo number_format($p['amount'],2); ?></p>
-            <button type="submit" class="confirm-btn">Confirm Payment (M-Pesa)</button>
-        </form>
-    <?php endforeach; ?>
-    </div>
-<?php endif; ?>
-
+    <?php if(empty($orders)): ?>
+        <p>No pending payments.</p>
+    <?php else: ?>
+    <table>
+        <thead>
+            <tr>
+                <th>Order ID</th>
+                <th>Total</th>
+                <th>Date</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach($orders as $o): ?>
+            <tr>
+                <td>#<?= $o['id'] ?></td>
+                <td><?= number_format($o['total'],2) ?></td>
+                <td><?= $o['created_at'] ?></td>
+                <td>
+                    <form method="POST">
+                        <input type="hidden" name="order_id" value="<?= $o['id'] ?>">
+                        <input type="hidden" name="amount" value="<?= $o['total'] ?>">
+                        <input type="text" name="phone" placeholder="2547XXXXXXXX" required>
+                        <button type="submit" name="pay_order">Pay with M-Pesa (Sandbox)</button>
+                    </form>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php endif; ?>
+</div>
 </body>
 </html>

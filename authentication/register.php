@@ -8,11 +8,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $email    = trim($_POST['email']);
     $password = $_POST['password'];
     $confirm  = $_POST['confirm_password'];
-    $role     = $_POST['role'];
+    $role     ='customer';
+    
 
-    if(empty($f_name) || empty($l_name) || empty($email) || empty($password) || empty($confirm) || empty($role)) {
+    if(empty($f_name) || empty($l_name) || empty($email) || empty($password) || empty($confirm)) {
         die("All fields are required.");
     }
+
 
     if($password !== $confirm) {
         die("Passwords do not match.");

@@ -3,11 +3,17 @@ session_start();
 include __DIR__ . '/../config/db.php';
 include __DIR__ . '/../middleware/authmiddleware.php';
 
-isCustomer();
+isCustomer(); // Ensure only customers can access
+
 $customer_id = $_SESSION['user_id'];
 
-// Fetch customer orders
-$stmt_orders = $conn->prepare("SELECT id, status, total, created_at FROM orders WHERE customer_id = :customer_id ORDER BY created_at DESC");
+// Fetch customer orders including total
+$stmt_orders = $conn->prepare("
+    SELECT id, status, total, created_at 
+    FROM orders 
+    WHERE customer_id = :customer_id 
+    ORDER BY created_at DESC
+");
 $stmt_orders->bindParam(':customer_id', $customer_id);
 $stmt_orders->execute();
 $orders = $stmt_orders->fetchAll(PDO::FETCH_ASSOC);
