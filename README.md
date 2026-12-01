@@ -1,4 +1,4 @@
-# Delivery Management System
+git # Delivery Management System
 
 A PHP/MySQL delivery management web application with role-based dashboards for **admins**, **customers**, and **riders**. The system supports order creation, rider assignment, order tracking, inventory/item management, reporting, and M-Pesa payment handling (sandbox-style confirmation flow plus a callback endpoint).
 
